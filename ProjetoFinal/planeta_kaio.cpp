@@ -3,6 +3,10 @@
 // O codigo esta separado em blocos "COMMIT 1" a "COMMIT 6", na ordem em que
 // foram commitados. Linhas de um commit que ficam dentro do bloco de outro
 // estao marcadas com ">>> commit N" ... "<<< fim do commit N" ou "<- commit N".
+//
+// Teclas:
+//   mouse (arrastar com o botao esquerdo)  gira a camera
+//   setas para cima / para baixo  aproxima / afasta a camera
 
 // ============================================================ COMMIT 1 ====
 // janela, camera, planeta e iluminacao do sol (variaveis)
@@ -23,6 +27,51 @@ float angSol = 40.0;
 GLUquadric *quad;
 
 // ======================================================== fim do COMMIT 1 ====
+
+// ============================================================ COMMIT 2 ====
+// animacao do sol e controle da camera (mouse e setas)
+
+int mouseX, mouseY;   // ultima posicao do mouse
+
+// animacao: atualiza os angulos a cada quadro
+void idle()
+{
+    static int antes = 0;
+    int agora = glutGet(GLUT_ELAPSED_TIME);
+    float dt = (agora - antes) / 1000.0;
+    antes = agora;
+    if (dt > 0.1) dt = 0.1;
+
+    angSol += 6 * dt;                    // o sol gira
+    glutPostRedisplay();
+}
+
+// setas para cima e para baixo aproximam e afastam a camera
+void setas(int key, int x, int y)
+{
+    if (key == GLUT_KEY_UP && camDistancia > 9) camDistancia--;
+    if (key == GLUT_KEY_DOWN && camDistancia < 60) camDistancia++;
+}
+
+// guarda onde o botao do mouse foi apertado
+void mouse(int botao, int estado, int x, int y)
+{
+    mouseX = x;
+    mouseY = y;
+}
+
+// arrastar o mouse gira a camera
+void motion(int x, int y)
+{
+    camAngulo -= (x - mouseX) * 0.4;
+    camAltura += (y - mouseY) * 0.4;
+    if (camAltura > 85) camAltura = 85;
+    if (camAltura < -20) camAltura = -20;
+    mouseX = x;
+    mouseY = y;
+}
+
+// ======================================================== fim do COMMIT 2 ====
 
 // ============================================================ COMMIT 1 ====
 // janela, camera, planeta e iluminacao do sol (funcoes)
@@ -118,6 +167,12 @@ int main(int argc, char **argv)
     init();
     glutDisplayFunc(display);
     glutReshapeFunc(reshape);
+    // >>> commit 2
+    glutIdleFunc(idle);
+    glutSpecialFunc(setas);
+    glutMouseFunc(mouse);
+    glutMotionFunc(motion);
+    // <<< fim do commit 2
     glutMainLoop();
     return 0;
 }
