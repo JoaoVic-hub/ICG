@@ -7,6 +7,7 @@
 // Teclas:
 //   mouse (arrastar com o botao esquerdo)  gira a camera
 //   setas para cima / para baixo  aproxima / afasta a camera
+//   z       liga / desliga o z-buffer
 
 // ============================================================ COMMIT 1 ====
 // janela, camera, planeta e iluminacao do sol (variaveis)
@@ -27,6 +28,118 @@ float angSol = 40.0;
 GLUquadric *quad;
 
 // ======================================================== fim do COMMIT 1 ====
+
+// ============================================================ COMMIT 3 ====
+// estrada, casas, arvores e tecla do z-buffer
+
+float inclinacao = 20.0;   // o planeta fica um pouco torto, como no desenho
+int zbuffer = 1;           // tecla z
+
+// Vai para um ponto da superficie do planeta, com o eixo y apontando para fora.
+// lat 90 = topo, lat 0 = equador (onde fica a estrada).
+void naSuperficie(float lat, float lon)
+{
+    glRotatef(lon, 0, 1, 0);
+    glRotatef(90 - lat, 1, 0, 0);
+    glTranslatef(0, raio, 0);
+}
+
+// Estrada branca em volta do equador, feita com GL_QUAD_STRIP.
+void desenhaEstrada()
+{
+    float largura = 0.1;   // em radianos
+    // a estrada fica um pouco acima da esfera; se ficasse colada, as duas
+    // disputariam o mesmo pixel no z-buffer (z-fighting) e a estrada piscaria
+    float r = raio + 0.05;
+
+    glColor3f(0.97, 0.96, 0.9);
+    glBegin(GL_QUAD_STRIP);
+    for (int i = 0; i <= 200; i++) {
+        float a = 2 * PI * i / 200;
+        glNormal3f(sin(a), 0, cos(a));
+        glVertex3f(r * sin(a), r * sin(largura), r * cos(a));
+        glVertex3f(r * sin(a), -r * sin(largura), r * cos(a));
+    }
+    glEnd();
+}
+
+// circulo achatado virado para +x (porta e janelas)
+void desenhaCirculo(float altura, float largura)
+{
+    glNormal3f(1, 0, 0);
+    glBegin(GL_POLYGON);
+    for (int i = 0; i < 20; i++) {
+        float a = 2 * PI * i / 20;
+        glVertex3f(0, altura * sin(a), largura * cos(a));
+    }
+    glEnd();
+}
+
+// casa: domo laranja com porta e janelas
+void desenhaCasa(float tamanho)
+{
+    glPushMatrix();
+    glScalef(tamanho, tamanho * 0.85, tamanho);
+
+    // domo: uma esfera com a metade de baixo enterrada no planeta
+    glColor3f(1, 0.6, 0.25);
+    gluSphere(quad, 1, 24, 16);
+
+    // porta
+    glPushMatrix();
+    glRotatef(22, 0, 0, 1);
+    glTranslatef(1.01, 0, 0);
+    glColor3f(0.45, 0.22, 0.12);
+    desenhaCirculo(0.32, 0.22);
+    glPopMatrix();
+
+    // janelas
+    glColor3f(0.25, 0.35, 0.5);
+    for (int lado = -1; lado <= 1; lado += 2) {
+        glPushMatrix();
+        glRotatef(lado * 55, 0, 1, 0);
+        glRotatef(35, 0, 0, 1);
+        glTranslatef(1.01, 0, 0);
+        desenhaCirculo(0.13, 0.13);
+        glPopMatrix();
+    }
+    glPopMatrix();
+}
+
+// arvore: tronco e copa
+void desenhaArvore(float tamanho)
+{
+    glPushMatrix();
+    glScalef(tamanho, tamanho, tamanho);
+
+    // tronco
+    glColor3f(0.5, 0.32, 0.18);
+    glPushMatrix();
+    glRotatef(-90, 1, 0, 0);
+    gluCylinder(quad, 0.13, 0.08, 1.1, 12, 1);
+    glPopMatrix();
+
+    // copa: varias esferas juntas
+    glColor3f(0.3, 0.68, 0.3);
+    glPushMatrix(); glTranslatef(0, 1.25, 0);       gluSphere(quad, 0.55, 16, 12); glPopMatrix();
+    glPushMatrix(); glTranslatef(0.45, 1.0, 0.1);   gluSphere(quad, 0.42, 16, 12); glPopMatrix();
+    glPushMatrix(); glTranslatef(-0.45, 1.05, -0.1); gluSphere(quad, 0.44, 16, 12); glPopMatrix();
+    glPushMatrix(); glTranslatef(0.1, 1.1, 0.45);   gluSphere(quad, 0.4, 16, 12);  glPopMatrix();
+    glPushMatrix(); glTranslatef(-0.1, 1.0, -0.45); gluSphere(quad, 0.4, 16, 12);  glPopMatrix();
+    glPushMatrix(); glTranslatef(0, 1.65, 0);       gluSphere(quad, 0.38, 16, 12); glPopMatrix();
+
+    glPopMatrix();
+}
+
+// teclado (cada commit acrescenta a sua tecla)
+void keyboard(unsigned char key, int x, int y)
+{
+    switch (key) {
+    case 'z': zbuffer = !zbuffer; break;
+    }
+}
+
+// ======================================================== fim do COMMIT 3 ====
 
 // ============================================================ COMMIT 2 ====
 // animacao do sol e controle da camera (mouse e setas)
@@ -130,6 +243,11 @@ void display()
 {
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
+    // >>> commit 3: a tecla z liga e desliga o z-buffer
+    if (zbuffer) glEnable(GL_DEPTH_TEST);
+    else glDisable(GL_DEPTH_TEST);
+    // <<< fim do commit 3
+
     // camera em volta do planeta, olhando para o centro
     glLoadIdentity();
     float ang = camAngulo * PI / 180, alt = camAltura * PI / 180;
@@ -142,7 +260,33 @@ void display()
     glLightfv(GL_LIGHT0, GL_POSITION, posSol);
     desenhaSol(posSol[0], posSol[1], posSol[2]);
 
+    // >>> commit 3: daqui para baixo tudo esta preso ao planeta inclinado
+    glPushMatrix();
+    glRotatef(inclinacao, 0, 0, 1);
+    // <<< fim do commit 3
+
     desenhaPlaneta();
+
+    // >>> commit 3: estrada, casas e arvores
+    desenhaEstrada();
+
+    glPushMatrix(); naSuperficie(66, 10); glRotatef(-60, 0, 1, 0);  desenhaCasa(0.8);  glPopMatrix();
+    glPushMatrix(); naSuperficie(58, 62); glRotatef(-110, 0, 1, 0); desenhaCasa(0.65); glPopMatrix();
+
+    // arvores (latitude, longitude, tamanho)
+    float arvores[10][3] = {
+        { 72, -60, 1 }, { 50, 140, 0.9 }, { 30, -110, 0.8 }, { 35, 40, 0.75 }, { -25, 70, 0.9 },
+        { -70, 200, 1.1 }, { -50, 10, 0.8 }, { -35, -120, 0.85 }, { 25, 175, 0.7 }, { -15, -30, 0.7 },
+    };
+    for (int i = 0; i < 10; i++) {
+        glPushMatrix();
+        naSuperficie(arvores[i][0], arvores[i][1]);
+        desenhaArvore(arvores[i][2]);
+        glPopMatrix();
+    }
+    // <<< fim do commit 3
+
+    glPopMatrix();   // <- commit 3: fecha o planeta inclinado
 
     glutSwapBuffers();
 }
@@ -173,6 +317,7 @@ int main(int argc, char **argv)
     glutMouseFunc(mouse);
     glutMotionFunc(motion);
     // <<< fim do commit 2
+    glutKeyboardFunc(keyboard);   // <- commit 3
     glutMainLoop();
     return 0;
 }
