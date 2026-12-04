@@ -8,6 +8,7 @@
 //   mouse (arrastar com o botao esquerdo)  gira a camera
 //   setas para cima / para baixo  aproxima / afasta a camera
 //   z       liga / desliga o z-buffer
+//   t       liga / desliga a textura
 
 // ============================================================ COMMIT 1 ====
 // janela, camera, planeta e iluminacao do sol (variaveis)
@@ -28,6 +29,68 @@ float angSol = 40.0;
 GLUquadric *quad;
 
 // ======================================================== fim do COMMIT 1 ====
+
+// ============================================================ COMMIT 5 ====
+// textura de grama e mar de nuvens
+
+#include <stdlib.h>   // rand() da textura
+
+int texturas = 1;    // tecla t
+float tempo = 0.0;   // tempo total em segundos, usado nas ondas
+GLuint texGrama;
+
+// Textura de grama: verde com pontinhos claros e escuros sorteados.
+// O mipmap evita o serrilhado quando a textura e vista de longe.
+void criaTextura()
+{
+    static unsigned char img[128][128][3];
+    for (int i = 0; i < 128; i++)
+        for (int j = 0; j < 128; j++) {
+            int v = rand() % 60;
+            img[i][j][0] = 170 + v;
+            img[i][j][1] = 195 + v;
+            img[i][j][2] = 140 + v;
+        }
+
+    glGenTextures(1, &texGrama);
+    glBindTexture(GL_TEXTURE_2D, texGrama);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    gluBuild2DMipmaps(GL_TEXTURE_2D, GL_RGB, 128, 128, GL_RGB, GL_UNSIGNED_BYTE, img);
+}
+
+// liga a textura de grama (se a tecla t nao desligou)
+void ligaTextura()
+{
+    if (texturas) {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, texGrama);
+    }
+}
+
+// Mar de nuvens: uma malha grande que sobe e desce com senos.
+// A cor muda com a altura: mais clara em cima das ondas.
+// A malha vai bem longe (400 para cada lado) para a borda ficar no horizonte.
+void desenhaNuvens()
+{
+    glNormal3f(0, 1, 0);
+    for (int i = -100; i < 100; i++) {
+        glBegin(GL_QUAD_STRIP);
+        for (int j = -100; j <= 100; j++) {
+            for (int k = 1; k >= 0; k--) {
+                float x = (i + k) * 4, z = j * 4;
+                float onda = 0.5 * sin(x * 0.15 + tempo) + 0.4 * sin(z * 0.2);
+                glColor3f(1, 0.75 + 0.15 * onda, 0.3 + 0.2 * onda);
+                glVertex3f(x, -9 + onda, z);
+            }
+        }
+        glEnd();
+    }
+}
+
+// ======================================================== fim do COMMIT 5 ====
 
 // ============================================================ COMMIT 3 ====
 // estrada, casas, arvores e tecla do z-buffer
@@ -121,12 +184,14 @@ void desenhaArvore(float tamanho)
 
     // copa: varias esferas juntas
     glColor3f(0.3, 0.68, 0.3);
+    ligaTextura();               // <- commit 5
     glPushMatrix(); glTranslatef(0, 1.25, 0);       gluSphere(quad, 0.55, 16, 12); glPopMatrix();
     glPushMatrix(); glTranslatef(0.45, 1.0, 0.1);   gluSphere(quad, 0.42, 16, 12); glPopMatrix();
     glPushMatrix(); glTranslatef(-0.45, 1.05, -0.1); gluSphere(quad, 0.44, 16, 12); glPopMatrix();
     glPushMatrix(); glTranslatef(0.1, 1.1, 0.45);   gluSphere(quad, 0.4, 16, 12);  glPopMatrix();
     glPushMatrix(); glTranslatef(-0.1, 1.0, -0.45); gluSphere(quad, 0.4, 16, 12);  glPopMatrix();
     glPushMatrix(); glTranslatef(0, 1.65, 0);       gluSphere(quad, 0.38, 16, 12); glPopMatrix();
+    glDisable(GL_TEXTURE_2D);    // <- commit 5
 
     glPopMatrix();
 }
@@ -136,6 +201,7 @@ void keyboard(unsigned char key, int x, int y)
 {
     switch (key) {
     case 'z': zbuffer = !zbuffer; break;
+    case 't': texturas = !texturas; break;   // <- commit 5
     }
 }
 
@@ -208,6 +274,7 @@ void idle()
     angSol += 6 * dt;                    // o sol gira
     angCarro += 12 * dt;                 // <- commit 4: o carro anda
     angRoda -= 12 * dt * raio / 0.1;     // <- commit 4: a roda gira o quanto o carro andou
+    tempo += dt;                         // <- commit 5: as ondas das nuvens andam
     glutPostRedisplay();
 }
 
@@ -245,10 +312,12 @@ void motion(int x, int y)
 void desenhaPlaneta()
 {
     glColor3f(0.55, 0.88, 0.38);
+    ligaTextura();               // <- commit 5
     glPushMatrix();
     glRotatef(-90, 1, 0, 0);   // deixa os polos da esfera no eixo y
     gluSphere(quad, raio, 80, 60);
     glPopMatrix();
+    glDisable(GL_TEXTURE_2D);    // <- commit 5
 }
 
 // bola amarela no lugar da luz 0
@@ -267,6 +336,7 @@ void desenhaSol(float x, float y, float z)
 void init()
 {
     quad = gluNewQuadric();
+    gluQuadricTexture(quad, GL_TRUE);   // <- commit 5: coordenadas de textura nas esferas
 
     glClearColor(1, 0.74, 0.9, 1);   // ceu rosa
     glEnable(GL_DEPTH_TEST);
@@ -288,6 +358,8 @@ void init()
     glMaterialfv(GL_FRONT_AND_BACK, GL_SPECULAR, especular);
     glMaterialf(GL_FRONT_AND_BACK, GL_SHININESS, 30);
     glEnable(GL_NORMALIZE);   // por causa dos glScalef
+
+    criaTextura();   // <- commit 5
 }
 
 // desenha a cena (os outros commits acrescentam coisas aqui)
@@ -311,6 +383,8 @@ void display()
     GLfloat posSol[] = { 30 * cos(a), 16 + 6 * sin(a), 30 * sin(a), 1 };
     glLightfv(GL_LIGHT0, GL_POSITION, posSol);
     desenhaSol(posSol[0], posSol[1], posSol[2]);
+
+    desenhaNuvens();   // <- commit 5
 
     // >>> commit 3: daqui para baixo tudo esta preso ao planeta inclinado
     glPushMatrix();
